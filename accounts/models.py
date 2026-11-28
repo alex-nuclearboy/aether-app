@@ -58,6 +58,10 @@ class User(AbstractUser):
         editable=False,
     )
 
+    email_changed_at = models.DateTimeField(
+        null=True, blank=True, editable=False,
+    )
+
     @property
     def is_email_verified(self) -> bool:
         """Return whether the current email address is verified."""
@@ -266,5 +270,82 @@ class VerificationEmailJob(models.Model):
             models.Index(
                 fields=["status", "available_at"],
                 name="accounts_verify_email_due_idx",
+            ),
+        ]
+
+
+class SecurityEmailJob(models.Model):
+    """Deliver account security events and verify a proposed new address."""
+
+    class Kind(models.TextChoices):
+        """Distinguish confirmation links from informational notices."""
+
+        EMAIL_CHANGE = "email_change", _("Email change confirmation")
+        EMAIL_CHANGED = "email_changed", _("Email changed notification")
+        PASSWORD_CHANGED = (
+            "password_changed", _("Password changed notification")
+        )
+
+    # The existing queue helper requires these delivery-state values.
+    Status = VerificationEmailJob.Status
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        related_name="security_email_jobs", editable=False,
+    )
+    kind = models.CharField(
+        max_length=16, choices=Kind.choices, editable=False,
+    )
+    recipient_email = models.EmailField(
+        _("recipient email at request time"), editable=False,
+    )
+    language = models.CharField(max_length=10, editable=False)
+    account_signature = models.CharField(
+        _("account state signature"), max_length=64, blank=True,
+        default="", editable=False,
+    )
+    invalidated_at = models.DateTimeField(
+        null=True, blank=True, editable=False,
+    )
+    status = models.CharField(
+        _("delivery status"), max_length=12, choices=Status.choices,
+        default=Status.PENDING, editable=False,
+    )
+    attempts = models.PositiveSmallIntegerField(
+        _("delivery attempts"), default=0, editable=False,
+    )
+    available_at = models.DateTimeField(
+        _("next delivery attempt"), default=timezone.now, editable=False,
+    )
+    lease_expires_at = models.DateTimeField(
+        _("worker lease expiry"), null=True, blank=True, editable=False,
+    )
+    created_at = models.DateTimeField(
+        _("created at"), auto_now_add=True, editable=False,
+    )
+    sent_at = models.DateTimeField(
+        _("sent at"), null=True, blank=True, editable=False,
+    )
+    last_error_code = models.CharField(
+        _("last delivery error category"), max_length=32,
+        blank=True, default="", editable=False,
+    )
+
+    class Meta:
+        verbose_name = _("security email delivery")
+        verbose_name_plural = _("security email deliveries")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(
+                    kind="email_change", invalidated_at__isnull=True,
+                ),
+                name="accounts_email_change_active_unique",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["status", "available_at"],
+                name="accounts_security_email_due",
             ),
         ]

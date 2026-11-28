@@ -68,6 +68,10 @@ def test_reset_paths_masked_from_django_log_messages():
             "/password/reset/confirm/private-id/private-token/",
             "/password/reset/confirm/<redacted>/",
         ),
+        (
+            "/email/change/confirm/private-id/private-token/",
+            "/email/change/confirm/<redacted>/",
+        ),
     ],
 )
 @pytest.mark.parametrize(

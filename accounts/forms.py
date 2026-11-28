@@ -89,3 +89,18 @@ class AetherEmailCorrectionForm(forms.Form):
     def clean_new_email(self):
         """Apply the same address normalisation as account creation."""
         return User.objects.normalize_email(self.cleaned_data["new_email"])
+
+
+# pylint: disable-next=too-few-public-methods
+class AetherEmailChangeForm(forms.Form):
+    """Request a new email address with the current account password."""
+
+    new_email = forms.EmailField(label=_("New email address"), max_length=254)
+    password = forms.CharField(
+        label=_("Current password"), strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    def clean_new_email(self):
+        """Use the same normalisation as registration."""
+        return User.objects.normalize_email(self.cleaned_data["new_email"])

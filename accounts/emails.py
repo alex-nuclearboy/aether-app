@@ -3,7 +3,6 @@
 
 from datetime import timedelta
 
-from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -12,7 +11,7 @@ from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import gettext as _
 
 from accounts.models import User
-from accounts.tokens import email_verification_token
+from accounts.tokens import email_verification_token, password_reset_token
 
 
 VERIFICATION_EMAIL_COOLDOWN = timedelta(minutes=1)
@@ -31,7 +30,7 @@ def verification_path_for_user(user: User) -> str:
 def password_reset_path_for_user(user: User) -> str:
     """Build a fresh, one-time password reset confirmation path."""
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
-    token = default_token_generator.make_token(user)
+    token = password_reset_token.make_token(user)
     return reverse(
         "password_reset_confirm",
         kwargs={"uidb64": uidb64, "token": token},

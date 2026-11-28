@@ -39,6 +39,7 @@ class DeliveryOutcome(StrEnum):
     CANCELLED = "cancelled"
     RETRY = "retry"
     FAILED = "failed"
+    LEASE_LOST = "lease_lost"
 
 
 @dataclass(frozen=True)

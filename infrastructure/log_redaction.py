@@ -10,12 +10,15 @@ _VERIFICATION_PATH = re.compile(r"/email/verify/[^\s\"'<>\x1b]+")
 _REDACTED_PATH = "/email/verify/<redacted>/"
 _RESET_PATH = re.compile(r"/password/reset/confirm/[^\s\"'<>\x1b]+")
 _RESET_REDACTED_PATH = "/password/reset/confirm/<redacted>/"
+_CHANGE_PATH = re.compile(r"/email/change/confirm/[^\s\"'<>\x1b]+")
+_CHANGE_REDACTED_PATH = "/email/change/confirm/<redacted>/"
 
 
 def redact_verification_paths(message: str) -> str:
     """Mask sensitive confirmation paths, including exception tracebacks."""
     message = _VERIFICATION_PATH.sub(_REDACTED_PATH, message)
-    return _RESET_PATH.sub(_RESET_REDACTED_PATH, message)
+    message = _RESET_PATH.sub(_RESET_REDACTED_PATH, message)
+    return _CHANGE_PATH.sub(_CHANGE_REDACTED_PATH, message)
 
 
 # Formatter adapters intentionally implement only the formatting hook.

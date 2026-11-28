@@ -1,4 +1,4 @@
-"""Tokens for verifying Aether account email addresses."""
+"""Tokens for email verification and password recovery."""
 
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 
@@ -19,3 +19,17 @@ class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
 
 
 email_verification_token = EmailVerificationTokenGenerator()
+
+
+class AetherPasswordResetTokenGenerator(PasswordResetTokenGenerator):
+    """Prevent old reset links returning to validity after an email change."""
+
+    def _make_hash_value(self, user: User, timestamp: int) -> str:
+        """Retain the Django hash contract for accounts not yet changed."""
+        value = super()._make_hash_value(user, timestamp)
+        if user.email_changed_at is not None:
+            value += f":{user.email_changed_at.isoformat()}"
+        return value
+
+
+password_reset_token = AetherPasswordResetTokenGenerator()

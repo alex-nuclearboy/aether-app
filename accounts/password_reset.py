@@ -25,10 +25,14 @@ def password_reset_eligible(user: User | None) -> bool:
 def account_state_signature(user: User) -> str:
     """Bind queued work to the password and email state at request time."""
     last_login = user.last_login.isoformat() if user.last_login else ""
-    return salted_hmac(
-        "accounts.password_reset.state.v1",
+    value = (
         f"{user.pk}\0{user.password}\0{user.email.casefold()}"
-        f"\0{last_login}",
+        f"\0{last_login}"
+    )
+    if user.email_changed_at is not None:
+        value += f"\0{user.email_changed_at.isoformat()}"
+    return salted_hmac(
+        "accounts.password_reset.state.v1", value,
         algorithm="sha256",
     ).hexdigest()
 

@@ -119,6 +119,10 @@ def test_http_response_logging_levels(
             "/prefix/email/verify/private-uid/private-token/",
             "/prefix/email/verify/<redacted>/",
         ),
+        (
+            "/email/change/confirm/private-uid/private-token/",
+            "/email/change/confirm/<redacted>/",
+        ),
         ("/profile/", "/profile/"),
         ("/email/verification-result/", "/email/verification-result/"),
     ],

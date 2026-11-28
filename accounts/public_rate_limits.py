@@ -1,4 +1,4 @@
-"""Database-backed request limits for future public account endpoints."""
+"""Database-backed request limits for public and authenticated endpoints."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -12,7 +12,7 @@ from accounts.models import PublicRequestCounter
 
 
 class PublicRequestAction(StrEnum):
-    """Distinguish registration, resend and email-correction limits."""
+    """Distinguish the account request limits."""
 
     REGISTER_IP = "register.ip"
     RESEND_IP = "resend.ip"
@@ -21,6 +21,7 @@ class PublicRequestAction(StrEnum):
     RESET_PASSWORD_EMAIL = "reset_password.email"
     CORRECT_EMAIL_IP = "correct_email.ip"
     CORRECT_EMAIL_USERNAME = "correct_email.username"
+    CHANGE_EMAIL_USER = "change_email.user"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,9 @@ PUBLIC_REQUEST_LIMITS = {
     ),
     PublicRequestAction.CORRECT_EMAIL_IP: RequestLimit(10, timedelta(hours=1)),
     PublicRequestAction.CORRECT_EMAIL_USERNAME: RequestLimit(
+        5, timedelta(hours=1)
+    ),
+    PublicRequestAction.CHANGE_EMAIL_USER: RequestLimit(
         5, timedelta(hours=1)
     ),
 }

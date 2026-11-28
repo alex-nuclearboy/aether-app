@@ -6,19 +6,25 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import (
     LoginView, LogoutView, PasswordChangeView, PasswordResetConfirmView,
 )
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
-from django.views.decorators.cache import never_cache
-from django.views.decorators.debug import sensitive_post_parameters
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext as _
 from django.views import View
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.generic import TemplateView
 
+from accounts.account_security import (
+    EMAIL_CHANGE_LIFETIME, email_change_is_current,
+    queue_password_changed_notice,
+)
 from accounts.email_outbox import (
     VerificationQueueStatus,
     queue_verification_email,
@@ -31,7 +37,7 @@ from accounts.forms import (
     AetherResendVerificationForm,
     AetherPasswordResetRequestForm,
 )
-from accounts.models import User
+from accounts.models import SecurityEmailJob, User
 from accounts.password_reset import (
     password_reset_eligible, request_password_reset_email,
 )
@@ -45,7 +51,7 @@ from accounts.public_rate_limits import (
     public_request_retry_after,
 )
 from accounts.registration import create_registration_user
-from accounts.tokens import email_verification_token
+from accounts.tokens import email_verification_token, password_reset_token
 from infrastructure.request import get_client_ip
 
 
@@ -343,14 +349,24 @@ class AetherPasswordResetConfirmView(PasswordResetConfirmView):
 
     template_name = "accounts/password_reset_confirm.html"
     post_reset_login = False
+    token_generator = password_reset_token
 
     def get_user(self, uidb64):
         """Disallow recovery after account deactivation or email changes."""
         user = super().get_user(uidb64)
+        if user is not None and self.request.method == "POST":
+            user = User.objects.select_for_update().filter(pk=user.pk).first()
         return user if password_reset_eligible(user) else None
 
+    def form_valid(self, form):
+        """Queue a security notice in the successful reset transaction."""
+        response = super().form_valid(form)
+        queue_password_changed_notice(self.user)
+        return response
+
+    @transaction.atomic
     def dispatch(self, *args, **kwargs):
-        """Prevent token-bearing URL paths from reaching referrers."""
+        """Keep reset validation and saving atomic; protect URL referrers."""
         response = super().dispatch(*args, **kwargs)
         response["Referrer-Policy"] = "origin"
         return response
@@ -370,19 +386,49 @@ class AetherPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     template_name = "accounts/password_change.html"
     success_url = reverse_lazy("profile")
 
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        """Validate against the locked, current account state."""
+        user = User.objects.select_for_update().filter(
+            pk=request.user.pk,
+        ).first()
+        if (
+            user is None or not user.is_active
+            or user.password != request.user.password
+        ):
+            raise PermissionDenied
+        request.user = user
+        return super().post(request, *args, **kwargs)
+
     def form_valid(self, form):
-        """Keep Django's password and session handling intact."""
+        """Keep Django's session handling and queue the security notice."""
         response = super().form_valid(form)
+        queue_password_changed_notice(form.user)
         messages.success(
             self.request, _("Your password has been changed successfully."),
         )
         return response
 
 
+@method_decorator(never_cache, name="dispatch")
 class ProfileView(LoginRequiredMixin, TemplateView):
     """Show read-only account details and separate security actions."""
 
     template_name = "accounts/profile.html"
+
+    def get_context_data(self, **kwargs):
+        """Display the current pending proposal, if it has not expired."""
+        context = super().get_context_data(**kwargs)
+        job = SecurityEmailJob.objects.filter(
+            user=self.request.user, kind=SecurityEmailJob.Kind.EMAIL_CHANGE,
+            invalidated_at__isnull=True,
+            created_at__gt=timezone.now() - EMAIL_CHANGE_LIFETIME,
+        ).first()
+        context["pending_email_change"] = (
+            job if job and email_change_is_current(job, self.request.user)
+            else None
+        )
+        return context
 
 
 class RequestEmailVerificationView(LoginRequiredMixin, View):

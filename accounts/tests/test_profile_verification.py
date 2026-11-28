@@ -54,8 +54,8 @@ def test_profile_requires_login(client):
     assert response["Location"].startswith("/login/?next=")
 
 
-def test_profile_is_read_only_with_unverified_email(client, member):
-    """Display saved email and status, without prematurely adding editing."""
+def test_profile_shows_unverified_email_and_actions(client, member):
+    """Display saved details and separate protected account actions."""
     client.force_login(member)
     response = client.get(reverse("profile"))
     assert response.status_code == 200
@@ -63,7 +63,8 @@ def test_profile_is_read_only_with_unverified_email(client, member):
     assert b"Not verified" in response.content
     assert b"Send verification email" in response.content
     assert b'action="/profile/verify-email/"' in response.content
-    assert b"Change email" not in response.content
+    assert f'href="{reverse("email_change")}"'.encode() in response.content
+    assert b"Change email address" in response.content
     assert b"css/pages/profile.css" in response.content
     assert b'href="/profile/"' in response.content
     assert f'href="{reverse("password_change")}"'.encode() in response.content

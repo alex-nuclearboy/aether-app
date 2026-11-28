@@ -2,6 +2,9 @@
 
 from django.urls import path
 
+from accounts.email_change_views import (
+    EmailChangeCancelView, EmailChangeConfirmView, EmailChangeView,
+)
 from accounts.views import (
     AetherLoginView,
     AetherPasswordChangeView,
@@ -73,6 +76,18 @@ urlpatterns = [
     ),
     path("logout/", AetherLogoutView.as_view(), name="logout"),
     path("profile/", ProfileView.as_view(), name="profile"),
+    path(
+        "profile/change-email/", EmailChangeView.as_view(),
+        name="email_change",
+    ),
+    path(
+        "profile/change-email/cancel/", EmailChangeCancelView.as_view(),
+        name="email_change_cancel",
+    ),
+    path(
+        "email/change/confirm/<int:job_id>/<token>/",
+        EmailChangeConfirmView.as_view(), name="email_change_confirm",
+    ),
     path(
         "profile/change-password/",
         AetherPasswordChangeView.as_view(),

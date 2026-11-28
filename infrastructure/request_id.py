@@ -24,7 +24,9 @@ class RequestIdFilter(logging.Filter):
 def _logged_request_path(request):
     """Mask verification links even when URL resolution has not run."""
     path = request.path
-    for prefix_path in ("/email/verify/", "/password/reset/confirm/"):
+    for prefix_path in (
+        "/email/verify/", "/password/reset/confirm/", "/email/change/confirm/",
+    ):
         prefix, separator, _remainder = path.partition(prefix_path)
         if separator:
             return f"{prefix}{separator}<redacted>/"

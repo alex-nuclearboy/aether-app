@@ -164,8 +164,8 @@ contains a minimal interface built with the shared Django base template.
 The Django administration interface remains available at
 http://127.0.0.1:8000/admin/.
 
-Test email verification and password reset locally
---------------------------------------------------
+Test account email workflows locally
+------------------------------------
 
 Keep ``runserver`` open in the first terminal and PostgreSQL running. To
 process verification messages in a second terminal::
@@ -175,6 +175,11 @@ process verification messages in a second terminal::
 To process password-reset messages in a separate terminal::
 
    uv run python manage.py process_password_reset_queue --once --public-origin=http://127.0.0.1:8000
+
+To process new-address confirmations and account security notifications in
+a separate terminal::
+
+   uv run python manage.py process_security_email_queue --once --public-origin=http://127.0.0.1:8000
 
 The ``--once`` option processes at most one queued message. Omit it to keep a
 worker polling. Each command consumes **only its own** PostgreSQL queue.
@@ -191,6 +196,21 @@ link no longer works and sign in explicitly with the new password. For a
 public-registration account, the email must first be verified; existing
 accounts without ``email_verification_required`` retain their established
 sign-in and password-recovery policy.
+
+Test email and password changes with a synthetic verified account. Sign in,
+open ``/profile/change-email/`` and enter its current password and a new
+address. The profile must still display the old verified address. Run the
+security worker once; open the printed confirmation link while signed in to
+the same account, then submit the confirmation form. Check the new verified
+address in the profile, reopen the link to verify it is invalid, and run the
+security worker again to inspect the notice addressed to the former verified
+address. Test cancellation and a replacement proposal separately.
+
+Use ``/profile/change-password/`` to set a different password with the old
+password. Run the security worker again to inspect the password-change
+notice. Repeat the public reset flow and process the security notice after
+reset completion. The original verification, password reset and security
+queues are independent; run the appropriate command for each type of job.
 
 Stop the local environment
 --------------------------

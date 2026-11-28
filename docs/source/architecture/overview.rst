@@ -64,9 +64,13 @@ The implemented foundation consists of:
   including client IP addresses and protected account identifiers;
 * database-backed lockout deadline and remaining-time calculations,
   with UTC deadlines available for future authentication interfaces;
-* a read-only authenticated account profile, CSRF-protected email
-  verification queue requests, worker-rendered multipart messages, a
-  PostgreSQL-backed request cooldown, and a public POST-only confirmation;
+* an authenticated account profile with separate email and password change
+  actions, CSRF-protected email verification requests, worker-rendered
+  multipart messages, a PostgreSQL-backed request cooldown, and explicit
+  POST confirmation;
+* transactional verified email replacement with current-password validation,
+  an expiring, account-bound link, cancellation and queued security notices
+  for completed address and password changes;
 * a ``core`` Django application providing a public home page with the
   full Aether logo;
 * a shared base template with a fixed desktop header (sticky on mobile),
@@ -74,14 +78,15 @@ The implemented foundation consists of:
   authenticated profile/sign-out controls;
 * a CSRF-protected three-language selector, translated project messages
   through shared Ukrainian and Polish gettext catalogues, and active-language
-  HTML metadata; queued emails still lack a persisted language choice;
+  HTML metadata; security email jobs persist the request language, while
+  original verification and reset delivery jobs still lack that choice;
 * shared Django form-field markup, reusable button and input styling,
   centralised light-only design tokens, and mobile-first responsive gutters;
 * page-specific CSS, brand images, favicons, and Google Fonts typography;
 * automated testing through ``pytest`` and ``pytest-django``;
 * branch coverage reporting and enforcement through ``pytest-cov``;
 * configurable application logging with coloured development output through
-  ``colorlog`` and masking of verification and password-reset URL tokens;
+  ``colorlog`` and masking of verification, password-reset and email-change URL tokens;
 * environment-specific email delivery through Django ``MAILERS``, using the
   console backend in development and test environments and authenticated SMTP
   in production;

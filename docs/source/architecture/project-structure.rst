@@ -34,6 +34,7 @@ The repository currently has the following top-level structure:
    │   │       ├── __init__.py
    │   │       ├── _email_queue_common.py
    │   │       ├── process_password_reset_queue.py
+   │   │       ├── process_security_email_queue.py
    │   │       ├── prune_public_request_counters.py
    │   │       └── process_verification_email_queue.py
    │   ├── migrations/
@@ -43,6 +44,7 @@ The repository currently has the following top-level structure:
    │   ├── tests/
    │   │   ├── __init__.py
    │   │   ├── registration_helpers.py
+   │   │   ├── test_account_security.py
    │   │   ├── test_admin.py
    │   │   ├── test_audit.py
    │   │   ├── test_backends.py
@@ -78,8 +80,12 @@ The repository currently has the following top-level structure:
    │   │       ├── email/
    │   │       │   ├── password_reset.html
    │   │       │   ├── password_reset.txt
+   │   │       │   ├── security.html
+   │   │       │   ├── security.txt
    │   │       │   ├── verification.html
    │   │       │   └── verification.txt
+   │   │       ├── email_change.html
+   │   │       ├── email_change_confirm.html
    │   │       ├── email_verification_confirm.html
    │   │       ├── email_verification_result.html
    │   │       ├── login.html
@@ -96,10 +102,12 @@ The repository currently has the following top-level structure:
    │   │       ├── registration_correct_email_done.html
    │   │       └── profile.html
    │   ├── __init__.py
+   │   ├── account_security.py
    │   ├── admin.py
    │   ├── apps.py
    │   ├── audit.py
    │   ├── backends.py
+   │   ├── email_change_views.py
    │   ├── email_outbox.py
    │   ├── email_worker.py
    │   ├── email_verification.py
@@ -114,6 +122,8 @@ The repository currently has the following top-level structure:
    │   ├── models.py
    │   ├── public_rate_limits.py
    │   ├── registration.py
+   │   ├── security_email_worker.py
+   │   ├── security_emails.py
    │   ├── tokens.py
    │   ├── urls.py
    │   ├── validators.py
@@ -301,7 +311,12 @@ messages nor verification tokens and is not registered in Django Admin.
 The separate ``PasswordResetEmailJob`` model stores password-reset delivery
 jobs with a recipient snapshot and keyed account-state signature, retry and
 lease metadata, and its own active-job uniqueness constraint. Neither reset
-tokens nor rendered messages are stored in the outbox.
+tokens nor rendered messages are stored in the outbox. The separate
+``SecurityEmailJob`` model represents a proposed email change or an
+informational security event, including the recipient snapshot, request
+language, state signature and delivery metadata. A confirmation has a
+24-hour lifetime and explicit invalidation state. The user model records
+``email_changed_at`` after successful confirmation.
 
 ``accounts/email_outbox.py``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -354,7 +369,7 @@ uses multipart email templates. The worker never stores tokens or URLs.
 ``accounts/management/commands/_email_queue_common.py``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Defines ``EmailQueueMixin``, shared by the two concrete worker management
+Defines ``EmailQueueMixin``, shared by the three concrete worker management
 commands. It validates polling parameters and the trusted public origin,
 closes stale database connections, and handles ``--once`` and continuous
 polling errors. The mixin does not subclass ``BaseCommand``; concrete
@@ -366,6 +381,41 @@ commands do and implement ``handle()``.
 Runs the independent password-reset queue worker. Like verification delivery,
 it requires a trusted ``--public-origin`` and supports ``--once`` and
 continuous operation; it does not process verification messages.
+
+``accounts/account_security.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Implements the transactional request, confirmation and cancellation of a
+proposed address, a state-bound confirmation token and queued notifications.
+It preserves the current address until confirmed and invalidates old links
+and deliveries at the appropriate account-state boundary.
+
+``accounts/email_change_views.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Provides the protected request and cancellation routes and a confirmation
+view requiring the requesting account. It rate-limits password attempts,
+uses CSRF and no-store responses, and avoids exposing a confirmation token
+in the login redirect.
+
+``accounts/security_emails.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Builds localised multipart confirmation and security-notice messages under
+the saved translation context. Only confirmation messages contain a token.
+
+``accounts/security_email_worker.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Claims security jobs with the existing lease and retry infrastructure,
+rejects stale proposals, renders messages, and finalises the original lease
+without holding a database lock across SMTP.
+
+``accounts/management/commands/process_security_email_queue.py``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Runs the independent security email worker using ``EmailQueueMixin`` and a
+trusted public origin.
 
 ``accounts/public_recovery.py``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -386,7 +436,8 @@ verification-email resend, password recovery and correction of an unverified
 email address. Independent action and identity keys are protected using Django's keyed HMAC.
 Registration POST consumes an IP allowance. Public resend consumes IP and
 email allowances. Pre-verification correction consumes separate IP and
-username allowances. The module also calculates the remaining time until
+username allowances. Authenticated email change consumes a separate user
+allowance before current-password validation. The module also calculates the remaining time until
 the next fixed UTC window for HTTP ``Retry-After`` responses.
 
 ``accounts/management/commands/prune_public_request_counters.py``
@@ -413,7 +464,9 @@ database constraints remain separate enforcement layers.
 
 Defines the email verification token generator using Django's standard
 password-reset token infrastructure. Tokens are bound to the account,
-its current email address, and verification state.
+its current email address, and verification state. The application password
+reset generator preserves Django's token contract for unchanged accounts
+and incorporates the most recent confirmed email change when present.
 
 ``accounts/email_verification.py``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -575,9 +628,12 @@ queues eligible accounts and redirects to a neutral result. The confirmation
 view uses Django's reset token and password form, while the completion view
 returns to sign-in without creating a session. The authenticated
 ``AetherPasswordChangeView`` uses Django's current-password validation and
-preserves the initiating session after changing the password.
+preserves the initiating session after changing the password. Both password
+views validate under the user-row lock and enqueue a notice on success for
+verified recipients, while invalidating pending address-change proposals.
 
-``ProfileView`` displays read-only account details and links to password change.
+``ProfileView`` displays read-only account details, pending email change and
+links to separate email/password actions; its responses prevent caching.
 ``RequestEmailVerificationView`` enqueues CSRF-protected profile verification
 requests and reports queued, already queued, cooldown or verified states.
 ``EmailVerificationConfirmView`` provides a public confirmation page on GET
@@ -597,7 +653,10 @@ public resend at ``/register/resend/`` and its neutral result page at
 ``/password/reset/confirm/<uidb64>/<token>/``, the completion page at
 ``/password/reset/complete/``, and POST-only logout at ``/logout/``. It also
 exposes the authenticated profile at ``/profile/`` and password change at
-``/profile/change-password/``, the POST-only email request at
+``/profile/change-password/``, the email change request at
+``/profile/change-email/``, its POST-only cancellation route at
+``/profile/change-email/cancel/`` and confirmation route at
+``/email/change/confirm/<job_id>/<token>/``, the POST-only email request at
 ``/profile/verify-email/``, the public
 confirmation page at ``/email/verify/<uidb64>/<token>/``, and the token-free
 result page at ``/email/verification-result/``. Django Admin authentication
@@ -666,14 +725,22 @@ username-throttled and otherwise ineligible requests.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Displays the current username, email address, and verification status without
-editing controls. Unverified users can request a message through a
-CSRF-protected POST form.
+inline editing. Separate account actions link to the email/password change
+forms. A pending proposal can be cancelled through a CSRF-protected POST.
+Unverified users can request verification through a separate POST form.
 
 ``accounts/templates/accounts/email/``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Contains the plain-text and HTML templates for verification and password-reset
-emails. Both message types are rendered by their respective workers.
+Contains plain-text and HTML templates for verification, password-reset and
+security email messages rendered by their respective workers.
+
+``accounts/templates/accounts/email_change.html`` and ``email_change_confirm.html``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Provide the new-address and current-password form and the matching-account
+confirmation form. Both use the shared account form styles; confirmation
+GET does not change the address.
 
 ``accounts/templates/accounts/email_verification_confirm.html``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -693,7 +760,8 @@ Contains database migrations for the accounts application. The custom user
 model is introduced in ``0001_initial.py``, while later migrations evolve the
 account identifier rules, database constraints, email verification state, and
 verification-message cooldown. Later migrations add request counters, the verification email outbox and the
-password-reset email outbox (``0009_passwordresetemailjob.py``). Migration
+password-reset email outbox (``0009_passwordresetemailjob.py``). The next
+schema change adds the security outbox and email-change timestamp. Migration
 files are generated with Django's ``makemigrations`` command.
 
 ``accounts/tests/``
@@ -736,6 +804,8 @@ Contains automated tests specific to the accounts application, including:
   and authenticated redirect;
 * end-to-end registration, email confirmation and subsequent sign-in;
 * profile access, read-only account details, and email verification status;
+* verified email changes, expiry, cancellation, ownership and conflicts;
+* security notification jobs, language selection and delivery failure handling;
 * profile email queue requests, recipient selection, resend cooldown, and
   worker-driven delivery failure retries;
 * public token confirmation, CSRF-protected POST, token invalidation, and
@@ -910,7 +980,8 @@ existing Aether design tokens and shared field components.
 ``static/css/pages/profile.css``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Defines the read-only account profile layout and verification status styling.
+Defines account profile layout, verification status styling and responsive
+security actions and pending-address presentation.
 
 ``static/css/pages/email-verification.css``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1030,7 +1101,7 @@ The root URL configuration exposes the Django administration interface at
 ``/admin/`` and includes the ``core`` application routes at ``/``.
 
 The root URL configuration includes application routes for authentication,
-the read-only profile, and email verification. Additional routes will be
+the profile, email verification and authenticated security changes. Additional routes will be
 introduced alongside their functionality.
 
 ``config/asgi.py``
@@ -1078,14 +1149,15 @@ adds the request ID to console and file log records. The middleware also
 records HTTP responses through ``aether.http`` before the request context is
 cleared, using ``INFO`` for ordinary responses, ``WARNING`` for HTTP 429, and
 ``ERROR`` for HTTP 5xx. The application HTTP logger masks the entire suffix after
-``/email/verify/`` and ``/password/reset/confirm/`` without relying on
+``/email/verify/``, ``/password/reset/confirm/`` and
+``/email/change/confirm/`` without relying on
 URL resolution, including for security redirects and unresolved paths.
 
 ``infrastructure/log_redaction.py``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Defines plain and colour-preserving logging formatters that redact
-verification and password-reset URL paths after formatting, including
+verification, password-reset and email-change URL paths after formatting, including
 interpolated arguments and Django exception tracebacks. The configured
 application/Django handlers use these formatters; external access logs are
 not covered.

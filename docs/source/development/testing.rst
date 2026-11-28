@@ -361,6 +361,27 @@ Run the focused suite::
 
    uv run pytest accounts/tests/test_password_change.py accounts/tests/test_profile_verification.py -v --no-cov
 
+Authenticated account security tests
+------------------------------------
+
+``accounts/tests/test_account_security.py`` covers current-password
+reauthentication, address conflicts, account-level rate limits, CSRF,
+matching-session confirmation, GET without mutation, cancellation and stale
+links. It checks verified-address replacement, permanent reset-token
+invalidation after returning to a former address, cancellation of old jobs,
+queued password notifications and the verified-recipient rule. The worker
+tests cover language selection, multipart messages, retries, terminal
+failures and cancellation during delivery. Existing request-ID and formatter
+tests also exercise the new confirmation prefix.
+
+Run the focused suite after applying migrations and compiling the catalogues::
+
+   uv run pytest accounts/tests/test_account_security.py accounts/tests/test_password_change.py accounts/tests/test_password_reset.py tests/test_request_id.py tests/test_password_reset_logging.py -v --no-cov
+
+The test backend does not contact SMTP. Use the independent security worker
+and a test account for the local manual flow described in
+:doc:`../getting-started/local-development`.
+
 Profile and verification flow
 -----------------------------
 

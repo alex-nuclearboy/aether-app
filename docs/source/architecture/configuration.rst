@@ -176,11 +176,12 @@ password-reset message appears in the password-reset worker terminal, not in
 the ``runserver`` terminal. Automated Django tests can substitute their
 in-memory email backend. No external SMTP connection is made in development.
 
-Email verification and password recovery use independent PostgreSQL outboxes
-and commands, ``process_verification_email_queue`` and
-``process_password_reset_queue``. Both commands require ``--public-origin``;
-a production origin must use HTTPS. The two workers must be deployed and
-supervised independently of the web process.
+Email verification, password recovery and account security use independent
+PostgreSQL outboxes and commands: ``process_verification_email_queue``,
+``process_password_reset_queue`` and ``process_security_email_queue``. Each
+command requires ``--public-origin``; a production origin must use HTTPS.
+All three workers must be deployed and supervised independently of the web
+process when production deployment is implemented.
 
 Production uses Django's SMTP email backend. The SMTP host, port, username,
 password, and connection timeout are supplied through environment variables.

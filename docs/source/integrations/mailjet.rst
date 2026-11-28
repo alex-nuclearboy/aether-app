@@ -15,7 +15,11 @@ No worker is deployed automatically: a running worker is required for
 delivery. Public resend and pre-verification email correction use the same
 verification queue and worker. Password recovery uses a **separate**
 ``PasswordResetEmailJob`` queue and ``process_password_reset_queue`` worker;
-it also sends multipart messages using Django's configured mailer. Production
+it also sends multipart messages using Django's configured mailer. The
+``SecurityEmailJob`` queue and ``process_security_email_queue`` worker handle
+new-address confirmations and successful email/password-change notices,
+including completed password resets. All three queues use the configured
+mailer; no dedicated provider SDK is required. Production
 registration remains disabled pending other production safeguards.
 
 Aether connects to Mailjet through Django's standard SMTP backend rather than
@@ -32,7 +36,7 @@ Runtime behaviour
 -----------------
 
 Development and test environments configure Django's console email backend;
-local verification and password-reset workers print their messages to their
+local verification, password-reset and security workers print messages to their
 own consoles and do not contact Mailjet. Django's automated test runner may
 substitute an in-memory mail backend.
 

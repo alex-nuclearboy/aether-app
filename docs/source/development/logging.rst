@@ -93,10 +93,11 @@ The logger is configured independently at ``INFO`` level in all
 environments. Ordinary responses are logged at ``INFO``, HTTP 429
 responses at ``WARNING``, and HTTP 5xx responses at ``ERROR``.
 
-Both verification and password-reset confirmation paths are masked before
+Verification, password-reset and email-change confirmation paths are masked before
 they reach ``aether.http`` regardless of URL resolution. The middleware
-replaces the entire suffix after ``/email/verify/`` or
-``/password/reset/confirm/`` with ``<redacted>/``, including identifiers and
+replaces the entire suffix after ``/email/verify/``,
+``/password/reset/confirm/`` or ``/email/change/confirm/`` with
+``<redacted>/``, including identifiers and
 tokens. This also covers early redirects and unresolved paths that return
 HTTP 404. Other paths remain unchanged; these HTTP records do not include
 query strings.
@@ -335,14 +336,13 @@ Logs must never contain:
 Debug logging does not remove this requirement. Sensitive values must not be
 logged even during local development.
 
-The ``process_verification_email_queue`` and
-``process_password_reset_queue`` workers use the
+The ``process_verification_email_queue``, ``process_password_reset_queue``
+and ``process_security_email_queue`` workers use the
 ``aether.email_worker`` logger. Unexpected template, token and mail-backend
 errors record a job ID and exception type, not the exception message or
 traceback, which might contain a sensitive URL. Unexpected polling or
-database errors also log only the exception type. Neither worker logs
-recipient addresses, rendered email bodies, verification tokens or reset
-tokens. In local development the console email backend deliberately prints
+database errors also log only the exception type. The workers do not intentionally log
+recipient addresses, rendered email bodies or confirmation/reset tokens. In local development the console email backend deliberately prints
 the complete message, including the link, to the **sending worker terminal**;
 this is distinct from application logging and must not be enabled for
 production delivery.

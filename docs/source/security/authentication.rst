@@ -181,8 +181,9 @@ The staged public-registration flow creates accounts with
 ``verify_email()`` updates ``verified_email``; the backend then permits login
 without changing ``is_active`` or automatically authenticating the user.
 This requirement is persistent: if the current email later becomes
-unverified, login is blocked again until it is confirmed. The future
-email-change service must clear ``verified_email`` when the address changes.
+unverified, login is blocked again until it is confirmed. The authenticated
+email-change service preserves the current address until the replacement is
+verified, then updates both ``email`` and ``verified_email`` atomically.
 
 The registration form, transactional creation service and gated POST/email
 workflow, public resend and username/password-based email correction are
@@ -238,9 +239,27 @@ is preserved by Django's ``update_session_auth_hash()`` behaviour. Other
 previously authenticated sessions fail their password hash check, and earlier
 password-reset tokens are invalidated by the changed password hash. Queued
 reset messages created before the password change are cancelled by the reset
-worker if their recorded account-state signature no longer matches. No
-outbox job or email is created by the password-change form. The separate
-public Password Reset flow remains available to eligible account holders.
+worker if their recorded account-state signature no longer matches.
+The password change validates against a locked user row and queues a security
+notice to the current verified address within the same transaction. It also
+invalidates outstanding email-change proposals. The separate public Password
+Reset flow remains available to eligible account holders.
+
+Authenticated email change
+--------------------------
+
+The separate ``/profile/change-email/`` route requires an authenticated
+session and the current password. Five submissions per account per fixed UTC
+hour are permitted. Each valid request queues confirmation to the proposed
+address while preserving the current address and its verification state.
+Confirmation requires the same authenticated account, a valid unexpired
+24-hour token and a CSRF-protected POST. A replacement request, cancellation,
+password change or account-state change invalidates the earlier proposal.
+The final user-row-locked transaction enforces case-insensitive uniqueness,
+updates the verified address, records an email-change timestamp, cancels
+old-recipient pending deliveries and queues a notice to the former verified
+address. An email change does not modify the password or session hash.
+See :doc:`profile` for the full workflow and security-notice policy.
 
 Forgotten-password recovery
 ---------------------------
@@ -274,8 +293,9 @@ rendered message. A separate ``process_password_reset_queue`` worker checks
 eligibility and the recorded state again, cancelling obsolete work before
 creating a fresh Django reset token and multipart message. The worker shares
 lease, retry and origin validation utilities with the verification worker,
-but neither worker processes the other's queue. Both are required for full
-email functionality; development uses console delivery.
+but each worker processes only its own queue. The separate security worker
+handles new-address confirmation and successful-change notices. Development
+uses console delivery for all three queues.
 
 The reset email links to
 ``/password/reset/confirm/<uidb64>/<token>/``. Django's
@@ -283,7 +303,13 @@ The reset email links to
 a session-backed intermediate URL containing ``set-password`` rather than
 the bearer token; the subsequent POST is CSRF-protected and uses Django's
 configured password validators. On success the password changes and the
-original token becomes invalid. The completion page at
+original token becomes invalid. The confirmation POST locks the user row and
+rechecks token eligibility against the current account state. Successful
+reset queues a security notice to a verified address and invalidates any
+outstanding email-change proposal in the same transaction. The application
+uses a Django-compatible reset-token generator that includes the last
+confirmed email change when present, so returning to a previous address
+cannot revive an old reset link. The completion page at
 ``/password/reset/complete/`` does not authenticate the user. Links also
 become invalid when relevant account state changes, including a password
 change; queued work is cancelled if the user's password, email or login
@@ -456,7 +482,7 @@ are implemented; dedicated lockout-status pages remain pending.
 Profile and email confirmation
 ------------------------------
 
-The authenticated read-only profile at ``/profile/`` displays the current
+The authenticated profile at ``/profile/`` displays the current
 username, email address, and ``is_email_verified`` status. Unverified users
 can request a verification email through a CSRF-protected POST to
 ``/profile/verify-email/``. The server always uses the current account email
@@ -561,11 +587,12 @@ Implementation scope
 
 The current implementation provides validated email requirements for account
 creation, username-or-email authentication, application login and logout,
-read-only profiles, and user-requested email verification, together with
+profile security actions, verified email replacement, password security
+notifications and user-requested email verification, together with
 brute-force protection through django-axes. Django Admin and the application
 use the same protected authentication flow. Registration POST is gated to
 development and tests; recovery requests and verification/resend views are
 available independently. Production email delivery requires deployed workers
 and validated SMTP settings. Enabling public production registration,
-production hardening, authenticated profile editing and a dedicated
+production hardening, username editing and a dedicated
 lockout-status page remain outside the current scope.

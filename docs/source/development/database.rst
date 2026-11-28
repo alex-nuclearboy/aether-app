@@ -188,7 +188,7 @@ sends a plain-text/HTML message through ``MAILERS``. The token is not
 persisted in the outbox. Delivery is at least once; a crash after email
 acceptance can lead to repeated delivery.
 
-Both management commands use the shared ``EmailQueueMixin`` for origin
+All three management commands use the shared ``EmailQueueMixin`` for origin
 validation, polling, database-connection cleanup and one-shot versus
 continuous error handling, while retaining separate queue-specific delivery
 services and messages. A fault in the database can interrupt one ``--once``
@@ -198,6 +198,31 @@ type without sensitive details, pauses and retries polling.
 The password-reset migration is part of the committed schema. When models
 change in future, use Django's ``makemigrations accounts`` to generate the
 new migration rather than writing or renumbering migration files by hand.
+
+Account-security outbox
+-----------------------
+
+``accounts.SecurityEmailJob`` is a separate queue for new-address
+confirmation, completed email-change notices and password-change/reset
+notices. It stores the event kind, recipient, language, delivery status,
+lease metadata and, for confirmations, an account-state signature and
+invalidation timestamp. A conditional unique constraint permits at most one
+non-invalidated proposal per user. Expired proposals cannot be consumed;
+valid replacement requests invalidate their predecessor before insertion.
+The database does not reserve a proposed address as a user identifier.
+
+The account-security service locks the user row during request, cancellation
+and confirmation. The confirmation transaction updates the verified address
+and the ``User.email_changed_at`` timestamp, invalidates earlier links,
+cancels active jobs for the former address and queues the notification.
+Password change and reset POST processing uses the same row-lock boundary;
+notices and proposal invalidation commit with the password change. All three
+queues share lease and backoff helpers; SMTP runs outside database locks.
+The new worker reports ``lease_lost`` if its original lease no longer owns
+the result. As with the existing queues, delivery is at least once.
+
+Generate the schema change using Django's ``makemigrations accounts`` and
+commit the resulting migration. Do not write migrations by hand.
 
 Useful commands
 ---------------

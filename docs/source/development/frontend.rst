@@ -157,7 +157,8 @@ Profile and email verification pages
 ------------------------------------
 
 ``accounts/templates/accounts/profile.html`` displays read-only account
-details and a separate ``Change password`` link for authenticated users. Its
+details and separate ``Change email address`` and ``Change password`` links
+for authenticated users, with a pending-address and cancellation section. Its
 styles are defined in ``static/css/pages/profile.css``. The change form lives
 in ``accounts/templates/accounts/password_change.html`` and reuses the account
 form grid, the shared field component, CSRF protection and the stylesheet
@@ -168,8 +169,12 @@ this form.
 The confirmation and result pages use dedicated account templates and
 ``static/css/pages/email-verification.css``. Email messages have separate
 plain-text and HTML templates in ``accounts/templates/accounts/email/``.
-Future email-editing forms will be introduced as a separate feature rather
-than added to the current read-only profile.
+The authenticated email-change and confirmation templates reuse the shared
+registration form and field styles. The profile displays the existing address
+until successful confirmation; cancellation uses a CSRF-protected POST.
+Security notifications reuse a plain-text/HTML template pair. The profile
+security actions wrap on narrow screens. Username editing remains outside
+this feature.
 
 Internationalisation
 --------------------
@@ -180,14 +185,17 @@ immediately submits the form using ``static/js/language-switch.js``; no
 separate confirmation button is shown when JavaScript is enabled. A
 ``<noscript>`` fallback provides an ``Apply`` button when JavaScript is
 unavailable. Django stores the selected language in a browser cookie;
-switching languages preserves the existing account session and returns to
-the current page. The responsive header permits the language form to wrap
+switching languages preserves the existing account session and normally
+returns to the current page. Sensitive confirmation pages restrict referrers;
+reopen the original link after changing the language if the browser returns to
+a token-free page. The responsive header permits the language form to wrap
 below the account navigation at narrow widths or high browser zoom.
 
 The Ukrainian and Polish project catalogues provide translations for
 currently extracted Aether messages. Text not marked for translation may
-still appear in English. Background email workers do not yet preserve the
-language chosen in the originating request.
+still appear in English. Security email jobs preserve the language chosen when the proposal or
+password event is queued. Original verification and password-reset delivery
+jobs do not yet preserve the language of the originating request.
 
 
 User-visible page titles, navigation, buttons, notifications, and ARIA labels

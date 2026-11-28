@@ -27,20 +27,20 @@ cleanup remain incomplete. Production client-IP resolution now requires the
 last Koyeb-added ``X-Forwarded-For`` value and does not fall back to
 ``REMOTE_ADDR``. Registration must remain disabled in production.
 
-Two independent email queues are implemented: verification and password reset.
-Both use PostgreSQL leases, bounded retries, lease recovery and an explicit
-trusted public origin. HTTP requests enqueue the messages without SMTP; the
-web process does **not** start either worker. Production requires separately
-supervised ``process_verification_email_queue`` and
-``process_password_reset_queue`` processes. Running one command does not
-process jobs from the other queue.
+Three independent email queues are implemented: verification, password reset
+and account security. All use PostgreSQL leases, bounded retries, lease
+recovery and an explicit trusted public origin. HTTP requests enqueue messages
+without SMTP; the web process does **not** start workers. Production will
+require separately supervised ``process_verification_email_queue``,
+``process_password_reset_queue`` and ``process_security_email_queue`` processes.
+Running one command does not process jobs from the other queues.
 Before production use, configure a verified HTTPS public origin for each
 command and test SMTP failures, template and backend exceptions, worker
-restarts, lease recovery and retention of failed jobs in both queues.
+restarts, lease recovery and retention of failed jobs in all queues.
 Each continuous command logs an exception type and pauses for at least five
 seconds after unexpected infrastructure failures; the ``--once`` mode fails
 visibly instead. Provision monitoring for repeated errors, stalled jobs and
-terminally failed jobs in **both** workers before enabling production delivery.
+terminally failed jobs in all three workers before enabling production delivery.
 
 The production runtime also requires email delivery configuration: a default
 sender address together with a configured SMTP host and authentication

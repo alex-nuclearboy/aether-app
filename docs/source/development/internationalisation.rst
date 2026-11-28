@@ -75,10 +75,13 @@ templates use
 ``{% get_current_language as CURRENT_LANGUAGE %}`` to populate the HTML
 ``lang`` attribute. This keeps document metadata aligned with the active
 translation context. Email subjects and bodies can be translated when rendered
-with an active translation context. Background workers currently use their own active
-language, not a language saved when the recipient requested the email.
-Do not claim per-recipient email localisation until the queue language policy
-and worker language activation are implemented and tested.
+with an active translation context. The security email queue stores the request language and its worker
+activates it with ``translation.override()`` during subject and body rendering.
+New-address confirmation and former-address notices use the request language;
+password-change/reset notices use the successful password form's language.
+The original verification and password-reset workers still use their own
+active language rather than a language saved at request time. Per-recipient
+localisation of those two queues remains pending.
 
 The existing field component renders labels and validation messages supplied
 by Django forms. Do not hard-code replacements for the standard validation

@@ -4,13 +4,13 @@
 
 Aether is an early-stage personal digital environment built with Django. It is intended to provide a common layer for organising information, tasks, knowledge, files, integrations, and automation without coupling the core application to a single external service.
 
-The current foundation includes environment-driven Django configuration, PostgreSQL, a custom user model, protected username-or-email sign-in, staged registration and email verification, pre-verification email correction, and a public password-reset flow. Verification and password-reset messages use separate PostgreSQL outboxes, independently operated workers, and shared leasing and retry infrastructure; both use console delivery in development. The project also provides authentication auditing, request IDs and sensitive-URL redaction, responsive shared templates, Docker Compose, `uv`, automated tests with branch coverage, Pylint, Sphinx documentation, GitHub Actions and Dependabot security monitoring.
+The current foundation includes environment-driven Django configuration, PostgreSQL, a custom user model, protected username-or-email sign-in, staged registration and email verification, pre-verification email correction, and a public password-reset flow. Verification, password-reset and account-security messages use separate PostgreSQL outboxes, independently operated workers, and shared leasing and retry infrastructure. All use console delivery in development. Authenticated users can confirm a replacement email address and change their password; successful security changes enqueue notifications to verified addresses. The project also provides authentication auditing, request IDs and sensitive-URL redaction, responsive shared templates, Docker Compose, `uv`, automated tests with branch coverage, Pylint, Sphinx documentation, GitHub Actions and Dependabot security monitoring.
 
 Aether supports three interface languages: **British English (`en-gb`)** (default), **Ukrainian (`uk`)**, and **Polish (`pl`)**.
 
 The shared header provides automatic language switching without an additional confirmation button when JavaScript is enabled. Ukrainian and Polish translations are maintained in the project-level `locale/` directory using Django's standard gettext workflow (`makemessages` → editing `.po` → `compilemessages`). The `.po` sources are tracked in Git; the compiled `.mo` files are generated locally and in CI and are not tracked.
 
-The catalogues cover messages currently marked for translation. Unmarked interface strings may still appear in English, and asynchronous email workers do not yet preserve the language selected by the user.
+The catalogues cover messages currently marked for translation. Unmarked interface strings may still appear in English, and the original verification and password-reset delivery jobs do not yet preserve the language selected by the user. Account-security jobs persist and use the request language.
 
 See [Internationalisation](docs/source/development/internationalisation.rst) for the translation workflow and maintenance instructions.
 
@@ -208,7 +208,36 @@ Django's password validators apply. A successful change returns to the
 profile with a translated confirmation message, preserves the current session
 and makes other sessions and previously issued password-reset tokens invalid.
 The worker will cancel a queued password-reset email if the password has
-changed before delivery. No email is sent for an ordinary password change.
+changed before delivery. A successful password change or completed password
+reset queues a security notification to the verified current email address and
+invalidates outstanding email-change proposals.
+
+### Change your email address while signed in
+
+Open **My profile → Change email address** and enter the new address and
+current password. The original email remains active until the replacement is
+confirmed. A maximum of five submissions per account per fixed UTC hour is
+allowed. The latest valid request replaces any previous proposal; the profile
+also offers a CSRF-protected cancellation action.
+
+Run the security email worker in a separate terminal:
+
+```console
+uv run python manage.py process_security_email_queue --public-origin=http://127.0.0.1:8000
+```
+
+In development, open the confirmation link printed in that terminal within
+24 hours of the request. Sign in to the same account if necessary and reopen
+the original link; the confirmation page does not place the token in a login
+redirect. Confirm explicitly using the POST form. Only then does the verified
+address change. Earlier reset links remain invalid even if the former address
+is later restored. The existing session is preserved; notifications to the
+previously verified email address are queued rather than sent inside the HTTP
+request. The same worker sends password-change/reset notifications. These
+notices never include passwords, tokens or the replacement address.
+
+Use `--once` for a single queued security email. Run the other two workers
+separately for the original email-verification and password-reset flows.
 
 ### Process queued verification emails
 

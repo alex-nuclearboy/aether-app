@@ -59,3 +59,14 @@
 .profile__status--unverified {
     color: var(--colour-warning);
 }
+
+.profile__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.profile__pending {
+    margin-top: var(--space-4);
+    overflow-wrap: anywhere;
+}

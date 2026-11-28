@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% block title %}{% trans "Confirm new email address" %} | Aether{% endblock title %}
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/pages/register.css' %}">
+{% endblock page_styles %}
+{% block content %}
+<section class="register" aria-labelledby="email-change-confirm-title">
+    <h1 id="email-change-confirm-title">{% trans "Confirm new email address" %}</h1>
+    {% if not user.is_authenticated %}
+    <p>{% trans "Sign in to your account, then reopen the link from your email." %}</p>
+    <p><a href="{% url 'login' %}">{% trans "Sign in" %}</a></p>
+    {% elif job %}
+    <div class="register__panel">
+        <p>{% trans "New email address" %}: <strong>{{ job.recipient_email }}</strong></p>
+        <form method="post" class="register__form">
+            {% csrf_token %}
+            <button class="button button--primary register__submit" type="submit">
+                {% trans "Confirm new email address" %}
+            </button>
+        </form>
+    </div>
+    {% else %}
+    <p>{% trans "This verification link is invalid or has expired." %}</p>
+    {% endif %}
+    {% if user.is_authenticated %}
+    <p class="register__login"><a href="{% url 'profile' %}">{% trans "My profile" %}</a></p>
+    {% endif %}
+</section>
+{% endblock content %}

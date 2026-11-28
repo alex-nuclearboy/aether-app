@@ -1,0 +1,12 @@
+{% load i18n %}{{ heading }}
+
+{{ message }}
+{% if confirmation_url %}
+{{ confirmation_url }}
+
+{% trans "This link expires 24 hours after the request." %}
+{% trans "Sign in to your account, then reopen the link from your email." %}
+{% trans "If you did not request this message, you can ignore it." %}
+{% else %}
+{% trans "If you did not make this change, review your account security immediately." %}
+{% endif %}

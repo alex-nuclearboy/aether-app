@@ -1,0 +1,16 @@
+{% load i18n %}{% get_current_language as CURRENT_LANGUAGE %}<!DOCTYPE html>
+<html lang="{{ CURRENT_LANGUAGE }}">
+<head><meta charset="UTF-8"><title>{{ heading }}</title></head>
+<body>
+    <h1>{{ heading }}</h1>
+    <p>{{ message }}</p>
+    {% if confirmation_url %}
+    <p><a href="{{ confirmation_url }}">{% trans "Confirm new email address" %}</a></p>
+    <p>{% trans "This link expires 24 hours after the request." %}</p>
+    <p>{% trans "Sign in to your account, then reopen the link from your email." %}</p>
+    <p>{% trans "If you did not request this message, you can ignore it." %}</p>
+    {% else %}
+    <p>{% trans "If you did not make this change, review your account security immediately." %}</p>
+    {% endif %}
+</body>
+</html>

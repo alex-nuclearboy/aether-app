@@ -43,9 +43,26 @@
         </div>
         <div class="profile__security">
             <h2>{% trans "Security" %}</h2>
-            <a class="button button--quiet" href="{% url 'password_change' %}">
-                {% trans "Change password" %}
-            </a>
+            <div class="profile__actions">
+                <a class="button button--quiet" href="{% url 'email_change' %}">
+                    {% trans "Change email address" %}
+                </a>
+                <a class="button button--quiet" href="{% url 'password_change' %}">
+                    {% trans "Change password" %}
+                </a>
+            </div>
+            {% if pending_email_change %}
+            <div class="profile__pending">
+                <p>{% trans "Pending email change" %}: <strong>{{ pending_email_change.recipient_email }}</strong></p>
+                <p>{% trans "Your current email address remains active until you confirm the new one." %}</p>
+                <form method="post" action="{% url 'email_change_cancel' %}">
+                    {% csrf_token %}
+                    <button class="button button--quiet" type="submit">
+                        {% trans "Cancel email change" %}
+                    </button>
+                </form>
+            </div>
+            {% endif %}
         </div>
     </div>
 </section>

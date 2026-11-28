@@ -599,3 +599,126 @@ msgstr "Мова (змінюється одразу)"
 #: .\templates\includes\header.html:54
 msgid "Apply"
 msgstr "Застосувати"
+
+#: .\accounts\email_change_views.py:58
+msgid "A confirmation email has been queued."
+msgstr "Лист із підтвердженням додано до черги надсилання."
+
+#: .\accounts\templates\accounts\profile.html:61
+msgid "Cancel email change"
+msgstr "Скасувати зміну електронної адреси"
+
+#: .\accounts\templates\accounts\email_change.html:3
+#: .\accounts\templates\accounts\email_change.html:9
+#: .\accounts\templates\accounts\profile.html:48
+msgid "Change email address"
+msgstr "Змінити електронну адресу"
+
+#: .\accounts\templates\accounts\email\security.html:8
+#: .\accounts\templates\accounts\email_change_confirm.html:3
+#: .\accounts\templates\accounts\email_change_confirm.html:9
+#: .\accounts\templates\accounts\email_change_confirm.html:19
+msgid "Confirm new email address"
+msgstr "Підтвердити нову електронну адресу"
+
+#: .\accounts\security_emails.py:17
+msgid "Confirm your new Aether email address"
+msgstr "Підтвердьте нову електронну адресу Aether"
+
+#: .\accounts\security_emails.py:23
+msgid "Confirm your new email address using this link."
+msgstr "Підтвердьте нову електронну адресу за цим посиланням."
+
+#: .\accounts\forms.py:100
+msgid "Current password"
+msgstr "Поточний пароль"
+
+#: .\accounts\models.py:283
+msgid "Email change confirmation"
+msgstr "Підтвердження зміни електронної адреси"
+
+#: .\accounts\models.py:284
+msgid "Email changed notification"
+msgstr "Сповіщення про зміну електронної адреси"
+
+#: .\accounts\account_security.py:88
+msgid "Enter a different email address."
+msgstr "Введіть іншу електронну адресу."
+
+#: .\accounts\templates\accounts\email\security.html:13
+#: .\accounts\templates\accounts\email\security.txt:11
+msgid "If you did not make this change, review your account security immediately."
+msgstr "Якщо ви не вносили цієї зміни, негайно перевірте безпеку свого облікового запису."
+
+#: .\accounts\forms.py:98
+#: .\accounts\templates\accounts\email_change_confirm.html:15
+msgid "New email address"
+msgstr "Нова електронна адреса"
+
+#: .\accounts\models.py:286
+msgid "Password changed notification"
+msgstr "Сповіщення про зміну пароля"
+
+#: .\accounts\templates\accounts\profile.html:56
+msgid "Pending email change"
+msgstr "Очікує підтвердження зміна електронної адреси"
+
+#: .\accounts\templates\accounts\email_change.html:22
+msgid "Send confirmation email"
+msgstr "Надіслати лист із підтвердженням"
+
+#: .\accounts\templates\accounts\email\security.html:10
+#: .\accounts\templates\accounts\email\security.txt:8
+#: .\accounts\templates\accounts\email_change_confirm.html:11
+msgid "Sign in to your account, then reopen the link from your email."
+msgstr "Увійдіть до свого облікового запису, а потім знову відкрийте посилання з листа."
+
+#: .\accounts\account_security.py:86
+msgid "The current password is incorrect."
+msgstr "Поточний пароль неправильний."
+
+#: .\accounts\security_emails.py:32
+msgid "The email address on your Aether account has changed."
+msgstr "Електронну адресу вашого облікового запису Aether змінено."
+
+#: .\accounts\email_change_views.py:70
+msgid "The email change request was cancelled."
+msgstr "Запит на зміну електронної адреси скасовано."
+
+#: .\accounts\security_emails.py:40
+msgid "The password on your Aether account has changed."
+msgstr "Пароль вашого облікового запису Aether змінено."
+
+#: .\accounts\account_security.py:90
+msgid "This email address is unavailable."
+msgstr "Ця електронна адреса недоступна."
+
+#: .\accounts\templates\accounts\email\security.html:9
+#: .\accounts\templates\accounts\email\security.txt:7
+msgid "This link expires 24 hours after the request."
+msgstr "Посилання дійсне протягом 24 годин з моменту запиту."
+
+#: .\accounts\security_emails.py:29
+msgid "Your Aether email address has changed"
+msgstr "Вашу електронну адресу в Aether змінено"
+
+#: .\accounts\security_emails.py:37
+msgid "Your Aether password has changed"
+msgstr "Ваш пароль Aether змінено"
+
+#: .\accounts\templates\accounts\email_change.html:10
+#: .\accounts\templates\accounts\profile.html:57
+msgid "Your current email address remains active until you confirm the new one."
+msgstr "Ваша поточна електронна адреса залишатиметься чинною, доки ви не підтвердите нову."
+
+#: .\accounts\email_change_views.py:99
+msgid "Your email address has been changed."
+msgstr "Вашу електронну адресу змінено."
+
+#: .\accounts\models.py:336
+msgid "security email deliveries"
+msgstr "надсилання листів безпеки"
+
+#: .\accounts\models.py:335
+msgid "security email delivery"
+msgstr "надсилання листа безпеки"
